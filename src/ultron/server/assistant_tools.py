@@ -25,6 +25,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -41,9 +42,11 @@ from ultron import languages
 from ultron.core.paths import get_config_dir
 from ultron.core.utils import open_path
 from ultron.first_run import ollama_host
+from ultron.server import linux_tools
 from ultron.server.ultron_safety import _lock, db, looks_secret
 
 logger = logging.getLogger(__name__)
+_LINUX = sys.platform.startswith("linux")
 # httpx logs every request URL at INFO; Telegram URLs contain the bot token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -758,9 +761,13 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
         action = str(args.get("action", "")).lower().replace(" ", "_").replace("-", "_")
         if action == "set_volume":
             level = max(0, min(int(args.get("level") or 0), 100))
+            if _LINUX:
+                return linux_tools.media(action, level)
             _tap(_VK["volume_down"], 50)  # to 0, then up in 2% steps
             _tap(_VK["volume_up"], round(level / 2))
             return f"Volume set to about {level}%."
+        if _LINUX:
+            return linux_tools.media(action)
         if action in ("volume_up", "volume_down"):
             _tap(_VK[action], 5)
             return f"Volume {'up' if action.endswith('up') else 'down'} 10%."
@@ -771,6 +778,8 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
 
     if name == "set_brightness":
         level = max(0, min(int(args.get("level") or 0), 100))
+        if _LINUX:
+            return linux_tools.brightness(level)
         r = subprocess.run(
             [
                 "powershell",
@@ -848,10 +857,15 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
     if name == "read_clipboard":
         if not _asked(said, r"\b(clipboard|copied|copy|paste)\b"):
             return "Only read the clipboard when the user asks about what they copied."
-        text = _clipboard()[:4000]
+        text = linux_tools.clipboard() if _LINUX else _clipboard()
+        if text is None:
+            return "I need wl-clipboard (Wayland) or xclip (X11) to read the clipboard."
+        text = text[:4000]
         return _untrusted("the clipboard", text or "(the clipboard has no text)")
 
     if name == "lock_pc":
+        if _LINUX:
+            return linux_tools.lock()
         ctypes.windll.user32.LockWorkStation()
         return "PC locked."
 
@@ -886,6 +900,8 @@ def execute(action: str, args: dict[str, Any]) -> str:
         shutil.move(str(src), str(dest))
         return f"Moved {src.name} to {args['to']}."
     if action == "power":
+        if _LINUX:
+            return linux_tools.power(args["action"])
         cmd = {
             "sleep": ["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"],
             "restart": ["shutdown", "/r", "/t", "5"],

@@ -405,6 +405,7 @@ Then open **http://localhost:5173/ultron**.
 | `ultron gui` won't start after an update | Close any open `ultron chat` window (it locks `ultron.exe`) and run `uv sync` again. |
 | Windows 11 Smart App Control blocks `ultron.exe` (`os error 4551`) | Ultron starts its server and HUD through `python.exe -m ultron.cli` to avoid spawning the unsigned `ultron.exe` launcher. If Windows still blocks a CLI command, run `.venv\Scripts\python.exe -m ultron.cli doctor` instead of `ultron doctor`. |
 | "Pilot mode needs desktop control" | Pilot runs on Windows only, and needs `ULTRON_DISABLE_DESKTOP_CONTROL` unset. |
+| Volume, music, brightness or clipboard commands don't work on Linux | Install what Ultron names: `wpctl` or `pactl` (volume), `playerctl` (music), `brightnessctl` (brightness), and `wl-clipboard` on Wayland or `xclip` on X11. "Lock my PC" needs a screen locker that listens to logind, such as `hypridle` or `swayidle`. |
 
 Logs: `~/.openjarvis/desktop.log` (orb) and `~/.openjarvis/server.log` (server).
 
